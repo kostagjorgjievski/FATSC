@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+.venv/
+venv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
+
+# Large artifacts / datasets
+fatsc_multidata/data/
+**/data/raw/
+**/data/processed/
+
+# Checkpoints and model weights
+**/*.pth
+**/*.pt
+**/checkpoints/
+
+# Generated results/figs (keep source CSVs if needed)
+**/figs/
+
+# Logs and runs
+**/runs/
+
+# Temporary
+*.log
+*.tmp
