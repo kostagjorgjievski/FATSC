@@ -1,0 +1,262 @@
+\documentclass{article}
+
+\usepackage[nonatbib, final]{neurips}
+\usepackage[numbers]{natbib}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+
+\makeatletter
+\renewcommand{\@noticestring}{
+  \centering
+}
+\makeatother
+
+\input{extra_pkgs}
+
+\usepackage{physics}
+\usepackage{mathtools}
+\DeclarePairedDelimiter\p{(}{)}
+\DeclarePairedDelimiter\n{|}{|}
+\DeclarePairedDelimiter\B{[}{]}
+
+% =========================
+% Macros
+% =========================
+\newcommand{\methodname}{Forecast-Aware Time Series Compression}
+\newcommand{\method}{\textsc{FATSC}}
+\newcommand{\bits}{bits/ts/var}
+
+% Update these when multi-dataset experiments are finalized
+\newcommand{\numdatasets}{\textbf{TODO}}
+\newcommand{\datasetlist}{\textbf{TODO}}
+\newcommand{\oraclelist}{DLinear, PatchTST, TimesNet}
+
+\title{\methodname{}: \\ Multi-Dataset Compression with Zero-Shot Transfer Across Horizons and Cross-Oracle Robustness}
+
+\author{
+  Anonymous Authors \\
+  Anonymous Institution \\
+  \texttt{anonymous@anonymous.edu}
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We present \methodname{} (\method{}), a task-aware compression framework for storage and transmission that preserves forecasting-relevant structure while achieving 6.7--12.8$\times$ compression over float32 data. Time series forecasting systems often require transmitting high-dimensional sensor streams to forecasting models, creating bandwidth and storage bottlenecks; generic compression can disrupt temporal structure needed for accurate prediction. \method{} trains an encoder-decoder codec with frozen oracle supervision and transparent rate accounting (payload plus header overhead). We introduce a multi-dataset evaluation protocol: for each dataset, we train a suite of forecasters at horizon H96, select the best-performing model as the teacher, train the codec once at H96, and then evaluate decoded reconstructions across multiple forecasters (cross-oracle) and multiple horizons (cross-horizon) without retraining the codec. On the ETT family, we demonstrate $<$1\% degradation at 4.79 \bits{} across \oraclelist{}; zero-shot generalization to longer horizons with $<$2\% degradation; and cross-dataset transfer within the ETT family with $<$1\% degradation. At the compression knee (2.50 \bits{}), reconstruction-focused training outperforms teacher supervision by 10--12 percentage points, highlighting a capacity-limited regime where preserving general temporal structure dominates task alignment.
+\end{abstract}
+
+\section{Introduction}
+
+Time series forecasting systems face a fundamental bandwidth and storage bottleneck. Edge devices must continuously transmit high-dimensional sensor data to cloud-based forecasting models, creating unsustainable network loads in real-time applications \citep{zhou2021informer}. Generic compression methods reduce bandwidth but can destroy temporal structure that forecasters use to make accurate predictions.
+
+We propose \textbf{\methodname{} (\method{})}, a task-aware storage compression framework that preserves forecasting-relevant information while achieving substantial compression. \method{} trains an encoder-decoder codec with supervision from a frozen forecasting oracle, encouraging compressed representations that remain useful for downstream prediction. To strengthen claims beyond a single model or horizon, we emphasize \textbf{cross-oracle} and \textbf{cross-horizon} evaluation: a codec trained once with a chosen teacher at H96 is tested on multiple forecasters and multiple horizons without retraining.
+
+\subsection*{Contributions}
+
+We make the following contributions:
+\begin{itemize}
+    \item \textbf{Task-aware codec with transparent rate accounting}: \method{} compresses time series with explicit byte-level accounting (payload plus header overhead), reporting rate in \bits{}.
+    \item \textbf{Cross-oracle robustness protocol}: We train the codec using a single teacher (selected per dataset at H96), then evaluate decoded reconstructions across multiple forecasters. This tests whether the codec preserves forecasting-relevant structure rather than teacher-specific quirks.
+    \item \textbf{Zero-shot horizon transfer}: A codec trained at H96 is evaluated at longer horizons (H192/H336/H720) without retraining, testing whether learned representations are horizon-agnostic.
+    \item \textbf{Multi-dataset study design}: We extend evaluation beyond a single dataset by repeating the teacher-selection and codec-training pipeline across \numdatasets{} datasets (planned), enabling dataset-level generalization claims.
+    \item \textbf{Compression knee analysis}: At low bitrates (2.50 \bits{}), reconstruction-focused training outperforms teacher supervision by 10--12 percentage points, revealing a capacity-limited regime where faithful reconstruction preserves more forecasting-relevant structure than task-specific feature extraction.
+    \item \textbf{What is lost analysis}: We quantify changes in temporal statistics from raw to decoded series (time-domain, frequency-domain, cross-channel structure) and relate these changes to forecast degradation, providing a mechanistic view of which structures matter for forecasting under compression.
+\end{itemize}
+
+\section{Related Work}
+
+\textbf{Time series forecasting.} Recent work has questioned whether transformer architectures outperform linear models for time series forecasting \citep{zeng2023transformers}. DLinear \citep{zeng2023transformers} shows that simple linear decomposition can be highly competitive on long-horizon forecasting. PatchTST \citep{nie2023patch} and TimesNet \citep{wu2023timesnet} propose alternative architectures that model temporal patterns via patching and 2D-variation modeling. We use these models as evaluation oracles and include cross-oracle evaluation as a primary test of representation utility.
+
+\textbf{Learned compression and information bottleneck.} The information bottleneck principle \citep{tishby2000information} formalizes a trade-off between compressing inputs and retaining task-relevant information. Learned image compression \citep{theis2017lossy} demonstrates neural codecs can outperform traditional methods by optimizing task-aligned objectives, but most work targets human perception rather than downstream machine tasks. Our setting differs because the relevant structure is temporal and must remain useful to forecasting models across horizons and architectures.
+
+\textbf{Time series compression and task-aware filtering.} Traditional time series compression includes piecewise aggregate approximation \citep{keogh2001exact}, wavelet transforms \citep{chan1997efficient}, and dimensionality reduction via PCA or autoencoders \citep{hinton2006reducing}. These methods typically optimize reconstruction fidelity without explicit downstream task constraints. Some work explores task-specific compression for time series classification \citep{schlegel2019time}, but forecasting imposes different requirements, including preserving long-range dependencies. We also consider recent forecasting models that incorporate information-theoretic filtering modules (e.g., wavelet plus information bottleneck style filtering) as related but distinct from our goal of \textbf{data compression for storage and transfer with explicit rate accounting}. Add and compare forecasting-specific filtering baselines when available (e.g., TimeSieve style components), and position them as complementary rather than equivalent to a storage codec.
+
+\section{Method}
+
+\subsection{\method{} Framework}
+
+\method{} trains an encoder-decoder codec that minimizes a weighted combination of reconstruction loss and oracle supervision loss:
+
+\begin{equation}
+\mathcal{L} = \lambda \cdot \mathcal{L}_{\text{task}} + (1 - \lambda) \cdot \mathcal{L}_{\text{recon}}
+\end{equation}
+
+where $\mathcal{L}_{\text{task}}$ is a forecasting loss computed by a frozen oracle model, $\mathcal{L}_{\text{recon}}$ is reconstruction MSE, and $\lambda \in [0, 1]$ controls the trade-off.
+
+\textbf{Encoder:} Maps input sequence $\mathbf{x} \in \mathbb{R}^{T \times D}$ to latent representation $\mathbf{z} \in \mathbb{R}^{(T/d_s) \times C_z}$ using a 1D convolutional encoder with temporal downsampling ratio $d_s$ (default $d_s=4$).
+
+\textbf{Quantization:} Latent values are quantized to float16 precision, enabling direct byte-level rate accounting without entropy coding.
+
+\textbf{Decoder:} Reconstructs $\hat{\mathbf{x}}$ from $\mathbf{z}$ using transposed 1D convolutions (symmetric to encoder).
+
+\textbf{Oracle supervision:} A pre-trained forecasting model $\mathcal{F}_{\text{teacher}}$ processes reconstructed sequences and computes task loss
+$\mathcal{L}_{\text{task}} = \|\mathcal{F}_{\text{teacher}}(\hat{\mathbf{x}}) - \mathbf{y}\|^2$.
+
+\subsection{Teacher Selection at H96 (Per Dataset)}
+
+For each dataset, we select the teacher to avoid cherry-picking and to support cross-oracle claims:
+
+\begin{enumerate}
+    \item Train a suite of candidate forecasters at H96 using a standardized protocol (same train/val splits).
+    \item Select the teacher $\mathcal{F}_{\text{teacher}}$ as the model with lowest validation MSE at H96.
+    \item Train the codec once at H96 using the frozen teacher.
+\end{enumerate}
+
+This protocol produces one codec per dataset, trained once, which is then evaluated across multiple oracles and horizons without retraining.
+
+\subsection{Rate Accounting}
+
+\method{} uses transparent rate accounting including both payload and header overhead:
+
+\begin{align}
+\text{Payload bytes} &= \frac{T}{d_s} \times C_z \times 2 \quad \text{(float16)} \\
+\text{Header bytes} &= 18 \quad \text{(metadata: $C_z$, seq\_len, shape)} \\
+\text{Total bytes} &= \text{Payload} + \text{Header} \\
+\text{Rate (\bits)} &= \frac{8 \times \text{Total bytes}}{T \times D}
+\end{align}
+
+For a $(T=96, D=7)$ window at $C_z=8$ with $d_s=4$: $(96/4) \times 8 \times 2 = 384$ bytes payload $+ 18$ bytes header $= 402$ bytes total $= 4.79$ \bits{}.
+
+\subsection{Cross-Oracle and Cross-Horizon Evaluation}
+
+Given a codec trained on dataset $\mathcal{D}$ at H96, we evaluate:
+
+\textbf{Cross-oracle:} For each evaluation oracle $\mathcal{F} \in \{\text{DLinear, PatchTST, TimesNet, ...}\}$ trained normally on raw data, we measure performance on decoded reconstructions:
+\[
+\text{MSE}_{\text{codec}}(\mathcal{F}, H) \quad \text{vs.} \quad \text{MSE}_{\text{raw}}(\mathcal{F}, H)
+\]
+and report percentage degradation.
+
+\textbf{Cross-horizon:} We evaluate the same fixed codec across horizons $H \in \{96, 192, 336, 720\}$ without retraining the codec. Oracles are trained per horizon using standard practice, and the codec is unchanged.
+
+\subsection{Baselines and Controls}
+
+We compare against:
+\begin{itemize}
+    \item \textbf{uniform\_ds}: Task-agnostic uniform downsampling with integer factors.
+    \item \textbf{recon-only control}: $\lambda=0.0$ at the same rates, isolating the effect of teacher supervision.
+    \item \textbf{teacher-only control}: $\lambda=1.0$ at selected rates to test teacher-overfitting in the low-rate regime.
+    \item \textbf{Optional forecasting-specific filtering baselines}: Include methods that filter redundant temporal features (e.g., wavelet-based blocks) as architectural baselines when fair rate comparisons can be established.
+\end{itemize}
+
+\section{Experiments}
+
+\subsection{Experimental Setup}
+
+\textbf{Datasets:} We evaluate on \datasetlist{} (planned: \numdatasets{} datasets spanning multiple domains). For the current ETT study, we use the ETT family \citep{zhou2021informer}.
+
+\textbf{Horizons:} $H \in \{96, 192, 336, 720\}$. The codec is trained only at H96 and evaluated at all horizons without retraining.
+
+\textbf{Oracles:} We use \oraclelist{} as evaluation oracles. The teacher is selected per dataset at H96 by validation MSE, and the codec is trained once with that teacher.
+
+\textbf{Rates:} We train codecs at latent dimensions $C_z \in \{1, 2, 4, 8, 16\}$ and report \bits{} using transparent accounting.
+
+\textbf{Metric:} Percentage degradation relative to the oracle baseline:
+\[
+\text{Degradation} = 100 \times \frac{\text{MSE}_{\text{codec}} - \text{MSE}_{\text{raw}}}{\text{MSE}_{\text{raw}}}
+\]
+Positive indicates performance loss; negative indicates improvement.
+
+\textbf{Reproducibility:} All means and standard deviations are computed from \texttt{results/paper\_results.csv} (ETT) and a unified master table for multi-dataset runs (planned: \texttt{results/master\_results.csv}) with per-seed deduplication and filtering (\texttt{mse\_raw > 0} and \texttt{mse\_codec > 0}).
+
+\subsection{Main Results: Rate-Distortion and Transfer}
+
+\begin{figure*}[t]
+  \centering
+  % Keep the existing plot for ETT; add a multi-dataset plot when ready.
+  \includegraphics[width=\textwidth]{../figs/rate_distortion_comprehensive.pdf}
+  \caption{
+    \textbf{Rate-distortion curves and transfer behavior.}
+    ETT-family results: \method{} achieves near-zero degradation at 4.79 \bits{} across multiple evaluation oracles; generalizes to longer horizons without retraining (zero-shot horizon transfer); and transfers within related datasets (cross-dataset).
+    Gray curves show task-agnostic baselines (uniform\_ds).
+    Red dashed line indicates the compression knee at $\sim$2.5 \bits{} (Cz=4).
+    Error bars show $\pm$1 standard deviation across available seeds.
+    \textbf{Planned extension:} Add a multi-dataset aggregate plot (mean degradation vs. rate per dataset family) generated from \texttt{results/master\_results.csv}.
+  }
+  \label{fig:rate_distortion}
+\end{figure*}
+
+\subsection{Cross-Oracle Robustness}
+
+\begin{figure}[t]
+  \centering
+  % Replace with generated artifact when available
+  \includegraphics[width=0.48\textwidth]{../figs/TODO_cross_oracle_heatmap.pdf}
+  \caption{
+    \textbf{Cross-oracle robustness (planned figure).}
+    Heatmap of degradation when the codec is trained with a single selected teacher at H96 and evaluated across multiple oracles and horizons. This tests whether decoded reconstructions preserve forecasting-relevant structure broadly rather than matching a single teacher's inductive bias.
+  }
+  \label{fig:cross_oracle}
+\end{figure}
+
+\subsection{Compression Knee Analysis}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.48\textwidth]{../results/weight_sweep_lambda_plot.png}
+  \caption{
+    \textbf{Teacher-weight sweep at the compression knee ($C_z=4$, 2.50 \bits{}).}
+    ETT-family example: at low rates, reconstruction-only training ($\lambda=0.0$) outperforms full teacher supervision ($\lambda=1.0$) by 10--12 percentage points, suggesting a capacity-limited regime where faithful reconstruction preserves general temporal structure better than task-only alignment.
+  }
+  \label{fig:weight_sweep}
+\end{figure}
+
+\section{Analysis: What is Lost Under Compression}
+
+To connect compression outcomes to forecasting-relevant structure, we compute temporal feature retention metrics on raw inputs $\mathbf{x}$ and decoded reconstructions $\hat{\mathbf{x}}$:
+
+\textbf{Time-domain structure:}
+ACF and PACF distances up to lag $L$, and distributional shifts in first differences.
+
+\textbf{Cross-channel structure:}
+Differences in cross-correlation matrices across variables.
+
+\textbf{Frequency-domain structure:}
+Power spectral density (PSD) distances and band-energy ratios.
+
+We then relate feature deltas to forecast degradation across (dataset, oracle, horizon, rate) pairs to identify which preserved structures most strongly predict robustness.
+
+\begin{figure}[t]
+  \centering
+  % Replace with generated artifact when available
+  \includegraphics[width=0.48\textwidth]{../figs/TODO_feature_loss_correlation.pdf}
+  \caption{
+    \textbf{Feature loss vs. degradation (planned figure).}
+    Scatter or regression plots relating temporal-structure deltas (e.g., ACF distance, PSD distance, cross-correlation change) to forecast degradation across datasets, oracles, horizons, and rates.
+  }
+  \label{fig:feature_loss}
+\end{figure}
+
+\section{Discussion}
+
+\subsection{Why Cross-Oracle Matters}
+
+A codec can achieve low degradation on the teacher while failing on other forecasters by encoding teacher-specific artifacts. Cross-oracle evaluation tests a stronger claim: decoded reconstructions preserve structure that multiple forecasting architectures can use. When performance holds across diverse oracles, it supports the interpretation that \method{} retains forecasting-relevant temporal structure rather than overfitting to a single model.
+
+\subsection{Information Bottleneck View and the Knee}
+
+The rate constraint limits representational capacity, acting as a proxy for restricting information flow from $\mathbf{x}$ to $\mathbf{z}$. The teacher term encourages sufficiency for prediction, while reconstruction encourages preservation of general temporal structure. The knee regime highlights an interaction between capacity and objective weighting: at very low rates, prioritizing reconstruction yields better downstream transfer than teacher-only alignment, consistent with a capacity-limited regime where broad temporal structure is the most transferable signal.
+
+\section{Limitations}
+
+\textbf{Domain shift:} Zero-shot cross-dataset transfer may fail under large distributional shifts (e.g., transformer temperature to unrelated electricity load or meteorology), motivating dataset-specific codec training or multi-domain codec training.
+
+\textbf{Oracle seed robustness:} Evaluate oracle variance across seeds where compute permits to separate codec effects from oracle noise.
+
+\textbf{Fair baseline rate comparison:} Some forecasting-specific filtering architectures do not provide explicit storage-rate accounting; comparisons should clearly distinguish architectural filtering from storage codecs.
+
+\textbf{Sequence length generalization:} Extend beyond fixed-length windows where applicable.
+
+\section{Conclusion}
+
+We presented \method{}, a task-aware storage codec for time series forecasting with transparent rate accounting. We proposed and operationalized a multi-dataset protocol that selects a teacher at H96, trains a codec once, and evaluates robustness across oracles and horizons without retraining the codec. ETT-family results show near-zero degradation at practical rates and highlight a compression knee where reconstruction dominates teacher-only supervision. Ongoing multi-dataset experiments and temporal-structure retention analysis aim to clarify which structures constitute the core forecasting signal under strong compression.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
