@@ -1,0 +1,40 @@
+# Canonical results schema (append-only CSV)
+
+REQUIRED_COLUMNS = [
+    "dataset",
+    "split",
+    "horizon",
+    "lookback_len",
+    "freq",
+    "D",
+    "oracle_name",
+    "oracle_seed",
+    "oracle_ckpt_path",
+    "teacher_name",
+    "teacher_val_mse",
+    "codec_name",
+    "codec_seed",
+    "codec_ckpt_path",
+    "Cz",
+    "ds",
+    "quant",
+    "lambda",
+    "rate_bits",
+    "bytes_payload",
+    "bytes_header",
+    "bytes_total",
+    "mse_raw",
+    "mse_codec",
+    "degradation_pct",
+    "recon_mse",
+]
+
+OPTIONAL_COLUMNS = [
+    "mae_raw",
+    "mae_codec",
+    "acf_l2",
+    "pacf_l2",
+    "psd_l2",
+    "xcorr_l2",
+    "diff_dist_kl",
+]
