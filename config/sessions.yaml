@@ -1,0 +1,23 @@
+# OpenClaw Agent Sessions Configuration
+
+sessions:
+  # Main long-lived session (Supervisor)
+  main:
+    model: zai/glm-5
+    role: supervisor
+    persist_context: true
+    
+  # Worker sessions (ephemeral)
+  researcher:
+    model: zai/glm-5
+    role: researcher
+    workspace_access: rw
+    
+  verifier:
+    model: zai/glm-5
+    role: verifier
+    workspace_access: ro
+
+spawn_settings:
+  max_concurrent_workers: 4
+  timeout_minutes: 30

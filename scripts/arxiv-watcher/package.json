@@ -1,0 +1,19 @@
+{
+  "name": "arxiv-watcher",
+  "version": "1.0.0",
+  "description": "Automated ArXiv literature monitoring for research agents",
+  "main": "arxiv-watcher.js",
+  "scripts": {
+    "start": "node arxiv-watcher.js",
+    "test": "node arxiv-watcher.js cs.AI",
+    "watch": "node arxiv-watcher.js"
+  },
+  "keywords": [
+    "arxiv",
+    "research",
+    "literature",
+    "monitoring"
+  ],
+  "author": "OpenClaw Research Agent",
+  "license": "MIT"
+}

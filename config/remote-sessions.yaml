@@ -1,0 +1,115 @@
+# Remote Worker Sessions Configuration for sp-1 GPU Server
+# Extension of base sessions.yaml for remote development
+
+remote:
+  enabled: true
+  host: sp-1
+  user: kosta
+  base_path: /home/kosta/projects
+
+  # GPU configuration
+  gpu:
+    count: 10
+    model: "3080 TI"
+    memory_per_gpu: "12GB"
+
+  # Worker session settings for remote
+  workers:
+    # GPU Worker - For training/inference tasks
+    gpu-worker:
+      model: zai/glm-5
+      role: gpu_worker
+      workspace: remote
+      gpu_required: true
+      max_concurrent: 10  # One per GPU
+      timeout_minutes: 120  # Longer for training
+      allowed_commands:
+        - python
+        - python3
+        - pytest
+        - pip
+        - git
+        - nvidia-smi
+        - torch
+      blocked_commands:
+        - rm -rf /
+        - dd
+        - mkfs
+        - shutdown
+        - reboot
+
+    # CPU Worker - For data processing, testing
+    cpu-worker:
+      model: zai/glm-5
+      role: cpu_worker
+      workspace: remote
+      gpu_required: false
+      max_concurrent: 5
+      timeout_minutes: 30
+      allowed_commands:
+        - python
+        - python3
+        - pytest
+        - pip
+        - git
+        - bash
+        - cat
+        - grep
+      blocked_commands:
+        - rm -rf /
+        - dd
+        - mkfs
+
+  # Security settings
+  security:
+    # Chroot sandbox
+    chroot_enabled: false  # Requires root setup, using directory restriction instead
+
+    # Command validation
+    validate_commands: true
+    allow_path_traversal: false
+    allow_absolute_paths: false
+
+    # Resource limits
+    max_memory: "64GB"
+    max_cpu_cores: 10
+    max_gpu_per_worker: 1
+
+    # Project isolation
+    restrict_to_project: true  # Workers can only access their project directory
+
+  # Environment setup per project
+  project_template:
+    venv_python_version: "3.10"
+    base_packages:
+      - torch>=2.0.0
+      - torchvision>=0.15.0
+      - numpy>=1.24.0
+      - pandas>=2.0.0
+      - matplotlib>=3.7.0
+      - tensorboard>=2.13.0
+      - wandb>=0.15.0
+      - pytest>=7.4.0
+    cuda_version: "11.8"
+    cudnn_version: "8"
+
+# Execution modes
+execution_modes:
+  # Interactive mode - For development and debugging
+  interactive:
+    enabled: true
+    requires_approval: false
+
+  # Batch mode - For training jobs
+  batch:
+    enabled: true
+    requires_approval: true
+    max_duration_hours: 48
+
+  # Experiment mode - For automated experiments
+  experiment:
+    enabled: true
+    requires_approval: true
+    max_concurrent_experiments: 10
+    auto_retry: true
+    max_retries: 3

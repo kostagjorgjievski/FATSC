@@ -1,0 +1,92 @@
+# GPU Job Queue Configuration
+
+queue_directory: ~/clawd/gpu-jobs
+subdirectories:
+  - pending      # Jobs awaiting human signature
+  - approved     # Jobs signed and ready to run
+  - running      # Jobs currently executing
+  - completed    # Jobs finished successfully
+  - failed       # Jobs that failed
+  - rejected     # Jobs rejected by human
+
+# Approval settings
+approval:
+  auto_approve: false              # NEVER auto-approve GPU jobs
+  require_signature: true          # All GPU jobs require human SIGN
+  timeout_minutes: 60              # Remind human if no response after 1h
+  expire_minutes: 1440             # Expire proposals after 24h
+
+# Job limits
+limits:
+  max_duration_hours: 48           # Maximum job duration
+  max_gpu_per_job: 10              # Maximum GPUs per job
+  max_concurrent_jobs: 10          # Maximum concurrent jobs
+  max_queue_size: 100              # Maximum pending jobs
+
+# Cost estimation
+costs:
+  gpu_hour_cost: 0.00              # $ per GPU-hour (set if applicable)
+  electricity_cost: 0.05           # $ per hour estimate
+  include_cost_in_proposal: true
+
+# Notification settings
+notifications:
+  on_proposed: true                 # Notify when job proposed
+  on_approved: true                 # Notify when job approved
+  on_started: true                  # Notify when job started
+  on_completed: true                # Notify when job completed
+  on_failed: true                   # Notify when job failed
+  slack_channel: "#research-updates"
+
+# Monitoring
+monitoring:
+  check_interval_seconds: 300       # Check job status every 5 min
+  gpu_utilization_threshold: 90     # Alert if GPU >90% for >10min
+  memory_threshold: 0.9             # Alert if GPU memory >90%
+  stale_timeout_minutes: 15         # Alert if no progress for 15min
+
+# Ralph Loop settings
+ralph_loop:
+  enabled_for_gpu: false            # Disable auto-retry for GPU jobs
+  on_failure: "notify"              # On failure: notify human, don't retry
+  max_retries: 0                    # No auto-retries for GPU jobs
+
+# Proposal template
+proposal_template: |
+  # GPU Job Proposal
+
+  **Job ID:** {{job_id}}
+  **Project:** {{project_name}}
+  **Worker:** {{worker_id}}
+  **Proposed:** {{timestamp}}
+
+  ## Job Details
+  **Command:** {{command}}
+  **GPU Count:** {{gpu_count}}
+  **Estimated Duration:** {{duration}}
+  **Estimated Cost:** {{cost}}
+
+  ## Purpose
+  {{purpose}}
+
+  ## Dependencies
+  {{#each dependencies}}
+  - {{name}}: {{path}} {{#if exists}}✓{{else}}✗{{/if}}
+  {{/each}}
+
+  ## Risks
+  {{risks}}
+
+  ## Resource Requirements
+  - GPU Memory: {{gpu_memory}}GB per GPU
+  - System RAM: {{system_ram}}GB
+  - Disk Space: {{disk_space}}GB
+
+  ---
+
+  **Awaiting Human Signature**
+  **Status:** AWAITING_SIGNATURE
+  **Review:** {{proposal_path}}
+
+  Approve: @ResearchAgentAPP SIGN {{job_id}}
+  Reject: @ResearchAgentAPP REJECT {{job_id}} [reason]
