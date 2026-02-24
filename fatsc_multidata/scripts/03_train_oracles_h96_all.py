@@ -34,11 +34,11 @@ DATASET_CONFIG = {
     "ETTh2": {"data": "ETTh2", "root": "data/tsl/ETT-small", "data_path": "ETTh2.csv", "freq": "h"},
     "ETTm1": {"data": "ETTm1", "root": "data/tsl/ETT-small", "data_path": "ETTm1.csv", "freq": "t"},
     "ETTm2": {"data": "ETTm2", "root": "data/tsl/ETT-small", "data_path": "ETTm2.csv", "freq": "t"},
-    "electricity": {"data": "ECL", "root": "data/tsl/ECL", "data_path": "ECL.csv", "freq": "h"},
-    "traffic": {"data": "Traffic", "root": "data/tsl/Traffic", "data_path": "Traffic.csv", "freq": "h"},
-    "weather": {"data": "Weather", "root": "data/tsl/weather", "data_path": "weather.csv", "freq": "h"},
-    "exchange": {"data": "Exchange", "root": "data/tsl/Exchange", "data_path": "Exchange.csv", "freq": "h"},
-    "ILI": {"data": "ILI", "root": "data/tsl/ILI", "data_path": "ILI.csv", "freq": "w"},
+    "electricity": {"data": "custom", "root": "data/tsl/ECL", "data_path": "ECL.csv", "freq": "h"},
+    "traffic": {"data": "custom", "root": "data/tsl/Traffic", "data_path": "Traffic.csv", "freq": "h"},
+    "weather": {"data": "custom", "root": "data/tsl/weather", "data_path": "weather.csv", "freq": "h"},
+    "exchange": {"data": "custom", "root": "data/tsl/Exchange", "data_path": "Exchange.csv", "freq": "h"},
+    "ILI": {"data": "custom", "root": "data/tsl/ILI", "data_path": "ILI.csv", "freq": "w"},
 }
 
 DEFAULT_MODELS = ["DLinear", "PatchTST", "TimesNet"]
@@ -72,7 +72,7 @@ def parse_metrics(stdout: str) -> tuple[float | None, float | None]:
     return mse, mae
 
 
-def build_command(tsl_root: Path, cfg: dict, model: str, dim: int, allow_missing: bool) -> List[str]:
+def build_command(tsl_root: Path, cfg: dict, model: str, dim: int, allow_missing: bool, batch_size: int = 32, gpu: int = 0) -> List[str]:
     run_py = tsl_root / "run.py"
     if not run_py.exists() and not allow_missing:
         raise FileNotFoundError(f"Missing TSL run.py at {run_py}")
@@ -97,6 +97,8 @@ def build_command(tsl_root: Path, cfg: dict, model: str, dim: int, allow_missing
         "--dec_in", str(dim),
         "--c_out", str(dim),
         "--itr", "1",
+        "--batch_size", str(batch_size),
+        "--gpu", str(gpu),
     ]
 
 
@@ -107,6 +109,8 @@ def main() -> None:
     parser.add_argument("--tsl-root", default=str(TSL_DEFAULT))
     parser.add_argument("--runs-root", default="runs")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--batch-size", type=int, default=32, help="Batch size (default: 32)")
+    parser.add_argument("--gpu-start", type=int, default=0, help="Starting GPU index (default: 0)")
     args = parser.parse_args()
 
     tsl_root = Path(args.tsl_root)
@@ -131,6 +135,7 @@ def main() -> None:
 
         dim = infer_dim(data_path)
 
+        gpu_idx = args.gpu_start
         for model in args.models:
             ts = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H%M%S")
             run_id = f"{ts}_{dataset}_h96_{model}_seed42"
@@ -138,7 +143,9 @@ def main() -> None:
             run_dir.mkdir(parents=True, exist_ok=True)
             (run_dir / "artifacts").mkdir(exist_ok=True)
 
-            cmd = build_command(tsl_root, cfg, model, dim, allow_missing=args.dry_run)
+            cmd = build_command(tsl_root, cfg, model, dim, allow_missing=args.dry_run,
+                               batch_size=args.batch_size, gpu=gpu_idx)
+            gpu_idx = (gpu_idx + 1) % 10  # Cycle through GPUs 0-9
             (run_dir / "config.yaml").write_text(json.dumps({
                 "dataset": dataset,
                 "model": model,
@@ -152,7 +159,7 @@ def main() -> None:
                 results.append(TrainResult(dataset, model, None, None, run_dir, "dry-run"))
                 continue
 
-            proc = subprocess.run(cmd, capture_output=True, text=True)
+            proc = subprocess.run(cmd, capture_output=True, text=True, cwd=tsl_root)
             (run_dir / "stdout.log").write_text(proc.stdout + "\n" + proc.stderr)
             mse, mae = parse_metrics(proc.stdout + "\n" + proc.stderr)
 
