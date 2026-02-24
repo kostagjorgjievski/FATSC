@@ -1,17 +1,23 @@
 {
   "lastChecks": {
-    "slack_triage": null,
-    "git_status": 1708762020,
+    "slack_triage": 1708832520,
+    "git_status": 1708832520,
     "arxiv_scan": null,
-    "system_health": 1708775820,
-    "heartbeat_12_57": 1708766820
+    "system_health": 1708832520
   },
-  "activeProjects": [],
+  "activeProjects": [
+    {
+      "name": "FATSC",
+      "status": "training-complete",
+      "lastUpdate": "2026-02-25",
+      "location": "sp-1:/home/kosta/projects/FATSC",
+      "pendingAction": "TimesNet sequential training, ILI debug, report delivery"
+    }
+  ],
   "systemNotes": {
-    "diskUsage": "62%",
-    "gatewayStatus": "running (reachable 26ms)",
-    "lastCheckTime": "2026-02-24T13:57:00+08:00",
-    "workspaceStatus": "fresh setup, no commits yet",
-    "notes": "No Slack integration configured; no active projects; disk usage corrected to 62%, gateway healthy"
+    "diskUsage": "94%",
+    "gatewayStatus": "running",
+    "lastCheckTime": "2026-02-25T07:25:00+08:00",
+    "workspaceStatus": "FATSC oracle training completed overnight"
   }
 }

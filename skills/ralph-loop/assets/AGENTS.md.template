@@ -1,0 +1,91 @@
+# AGENTS.md - Agent-First Development
+
+This project uses the Ralph Wiggum Loop for quality assurance.
+
+## Quick Reference
+
+| Role | Who | When to involve |
+|------|-----|-----------------|
+| Orchestrator | Main agent | Always |
+| Workers | Spawned agents | For implementation tasks |
+| Reviewers | Hostile agents | After worker completes |
+| Human | You | GPU jobs, merges, external actions |
+
+## Workflow
+
+```
+1. Human → Orchestrator: Request task
+2. Orchestrator → Worker: Spawn with clear spec
+3. Worker → Reviewers: Submit for review
+4. Reviewers → Orchestrator: APPROVE or REJECT
+5. If any REJECT → Loop back to step 2 with fixes
+6. If all APPROVE → Proceed, notify human if handoff
+```
+
+## Quality Gates
+
+All changes go through Ralph Wiggum Loop:
+
+1. **Worker produces** PR/code/results
+2. **3 reviewers spawn** automatically:
+   - Hostile Code Reviewer (finds bugs)
+   - Test Runner (verifies tests pass)
+   - Spec Compliance (checks requirements)
+3. **Loop until all approve** (max 3 iterations)
+4. **Merge only when all pass**
+
+See `docs/REVIEWERS.md` for exact reviewer prompts.
+
+## Human Sign-Off Required
+
+These actions require human approval before proceeding:
+
+- **GPU jobs** > 1 hour
+- **Merging PRs** to main branch
+- **External actions** (emails, posts, API calls)
+- **Destructive operations** (deletions, overwrites)
+
+Routine work with all reviewers passing auto-proceeds.
+
+## Mechanical Enforcement
+
+Invariants are enforced mechanically, not just documented:
+
+- **Linters**: Run on every change
+- **Type checkers**: Strict mode
+- **Tests**: Must pass to merge
+- **Custom lints**: Domain-specific rules
+
+Reviewers verify these pass; they don't replace them.
+
+## Repository Structure
+
+```
+project/
+├── AGENTS.md          # This file
+├── docs/
+│   ├── REVIEWERS.md   # Reviewer prompts
+│   ├── ARCHITECTURE.md # System design
+│   └── PLANS/         # Execution plans
+├── src/               # Source code
+├── tests/             # Test suite
+└── scripts/           # Automation
+```
+
+## Context Management
+
+- **AGENTS.md** is the table of contents, not the encyclopedia
+- Detailed docs live in `docs/`
+- Load references as needed, not up front
+- Keep this file under 100 lines
+
+## When Things Go Wrong
+
+1. **Worker stuck**: Check if environment is underspecified
+2. **Reviewers too strict**: Clarify acceptance criteria
+3. **Infinite loop**: Cap at 3 iterations, escalate to human
+4. **Flaky tests**: Fix immediately, don't skip
+
+---
+
+*This project follows the Ralph Wiggum Loop pattern. Workers produce, reviewers attack, iterate until quality.*

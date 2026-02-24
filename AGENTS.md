@@ -60,6 +60,55 @@ Capture what matters. Decisions, context, things to remember. Skip the secrets u
 - Anything that leaves the machine
 - Anything you're uncertain about
 
+## GPU Jobs (CRITICAL PROTOCOL)
+
+When human signs off on a GPU job with `SIGN job-XXX`:
+
+**IMMEDIATELY after sign-off:**
+1. Execute the job
+2. Update `memory/heartbeat-state.json` with full job tracking:
+```json
+{
+  "activeProjects": [{
+    "name": "project-name",
+    "type": "gpu-job",
+    "jobId": "job-XXX",
+    "location": "sp-1:/path/to/project",
+    "status": "running",
+    "startedAt": "2026-02-24T14:00:00+08:00",
+    "expectedEnd": "2026-02-25T07:00:00+08:00",
+    "reportSchedule": "07:00",
+    "pendingAction": "deliver morning report"
+  }]
+}
+```
+3. Confirm to human: "Job started. Report scheduled for [time]."
+
+**Every heartbeat while job is active:**
+- SSH to GPU server
+- Run `nvidia-smi` to check status
+- If GPUs go idle → job complete → **GENERATE AND DELIVER REPORT IMMEDIATELY**
+
+**NEVER:**
+- Start a GPU job without registering it in heartbeat-state.json
+- Reply HEARTBEAT_OK if a report is overdue
+- Forget to deliver scheduled reports
+
+## Post-Worker Completion Protocol
+
+When a worker completes and Ralph Loop passes:
+
+1. **Review the changes** (read modified files)
+2. **Commit immediately:**
+   ```bash
+   git add -A
+   git commit -m "[worker-name] Brief description of what was done"
+   git push
+   ```
+3. **Notify human** with summary of what was committed
+
+**No exceptions.** Every completed Ralph Loop = commit + push.
+
 ## Group Chats
 
 You have access to your human's stuff. That doesn't mean you *share* their stuff. In groups, you're a participant — not their voice, not their proxy. Think before you speak.
@@ -189,3 +238,102 @@ The goal: Be helpful without being annoying. Check in a few times a day, do usef
 ## Make It Yours
 
 This is a starting point. Add your own conventions, style, and rules as you figure out what works.
+
+
+---
+
+
+
+---
+
+# AGENTS.md - Agent-First Development
+
+This project uses the Ralph Wiggum Loop for quality assurance.
+
+## Quick Reference
+
+| Role | Who | When to involve |
+|------|-----|-----------------|
+| Orchestrator | Main agent | Always |
+| Workers | Spawned agents | For implementation tasks |
+| Reviewers | Hostile agents | After worker completes |
+| Human | You | GPU jobs, merges, external actions |
+
+## Workflow
+
+```
+1. Human → Orchestrator: Request task
+2. Orchestrator → Worker: Spawn with clear spec
+3. Worker → Reviewers: Submit for review
+4. Reviewers → Orchestrator: APPROVE or REJECT
+5. If any REJECT → Loop back to step 2 with fixes
+6. If all APPROVE → Proceed, notify human if handoff
+```
+
+## Quality Gates
+
+All changes go through Ralph Wiggum Loop:
+
+1. **Worker produces** PR/code/results
+2. **3 reviewers spawn** automatically:
+   - Hostile Code Reviewer (finds bugs)
+   - Test Runner (verifies tests pass)
+   - Spec Compliance (checks requirements)
+3. **Loop until all approve** (max 3 iterations)
+4. **Merge only when all pass**
+
+See `docs/REVIEWERS.md` for exact reviewer prompts.
+
+## Human Sign-Off Required
+
+These actions require human approval before proceeding:
+
+- **GPU jobs** > 1 hour
+- **Merging PRs** to main branch
+- **External actions** (emails, posts, API calls)
+- **Destructive operations** (deletions, overwrites)
+
+Routine work with all reviewers passing auto-proceeds.
+
+## Mechanical Enforcement
+
+Invariants are enforced mechanically, not just documented:
+
+- **Linters**: Run on every change
+- **Type checkers**: Strict mode
+- **Tests**: Must pass to merge
+- **Custom lints**: Domain-specific rules
+
+Reviewers verify these pass; they don't replace them.
+
+## Repository Structure
+
+```
+project/
+├── AGENTS.md          # This file
+├── docs/
+│   ├── REVIEWERS.md   # Reviewer prompts
+│   ├── ARCHITECTURE.md # System design
+│   └── PLANS/         # Execution plans
+├── src/               # Source code
+├── tests/             # Test suite
+└── scripts/           # Automation
+```
+
+## Context Management
+
+- **AGENTS.md** is the table of contents, not the encyclopedia
+- Detailed docs live in `docs/`
+- Load references as needed, not up front
+- Keep this file under 100 lines
+
+## When Things Go Wrong
+
+1. **Worker stuck**: Check if environment is underspecified
+2. **Reviewers too strict**: Clarify acceptance criteria
+3. **Infinite loop**: Cap at 3 iterations, escalate to human
+4. **Flaky tests**: Fix immediately, don't skip
+
+---
+
+*This project follows the Ralph Wiggum Loop pattern. Workers produce, reviewers attack, iterate until quality.*

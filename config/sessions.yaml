@@ -6,17 +6,30 @@ sessions:
     model: zai/glm-5
     role: supervisor
     persist_context: true
-    
+    system_prompt: "~/clawd/.system-prompt.txt"
+    context_files:
+      - "~/clawd/SOUL.md"
+      - "~/clawd/RESEARCH.md"
+      - "~/clawd/ACTIVE_PROJECTS.md"
+      - "~/clawd/PROJECT-LIFECYCLE.md"
+
   # Worker sessions (ephemeral)
   researcher:
     model: zai/glm-5
     role: researcher
     workspace_access: rw
-    
+    system_prompt: "~/clawd/.system-prompt.txt"
+    context_files:
+      - "~/clawd/SOUL.md"
+      - "~/clawd/RESEARCH.md"
+
   verifier:
     model: zai/glm-5
     role: verifier
     workspace_access: ro
+    system_prompt: "~/clawd/.system-prompt.txt"
+    context_files:
+      - "~/clawd/SOUL.md"
 
 spawn_settings:
   max_concurrent_workers: 4

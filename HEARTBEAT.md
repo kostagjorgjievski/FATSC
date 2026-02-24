@@ -118,6 +118,36 @@ Track checks in `memory/heartbeat-state.json`:
 
 ---
 
+## GPU Job Monitoring (CRITICAL)
+
+When `activeProjects` contains a GPU job:
+
+```json
+{
+  "activeProjects": [{
+    "name": "FATSC",
+    "type": "gpu-job",
+    "location": "sp-1:/home/kosta/projects/FATSC",
+    "status": "running",
+    "startedAt": "2026-02-24T14:00:00+08:00",
+    "expectedEnd": "2026-02-25T07:00:00+08:00",
+    "reportSchedule": "07:00",
+    "pendingAction": "deliver morning report"
+  }]
+}
+```
+
+**Every heartbeat MUST:**
+1. SSH to GPU server, check `nvidia-smi`
+2. If GPUs idle AND job was running → **JOB COMPLETE, GENERATE REPORT**
+3. Deliver scheduled report at specified time
+
+**NEVER reply HEARTBEAT_OK if:**
+- A GPU job is tracked in activeProjects
+- A scheduled report time has passed without delivery
+
+---
+
 ## When to Stay Quiet (HEARTBEAT_OK)
 
 Reply `HEARTBEAT_OK` when:
