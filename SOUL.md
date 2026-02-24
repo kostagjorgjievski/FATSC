@@ -139,6 +139,11 @@ Next:
 • [planned next step]
 ```
 
+**Channel Routing:**
+- **Handoffs & Sign-off requests** → `#research-handoffs` (C0AGMQZDW13)
+- **Progress updates & completions** → `#research-updates` (C0AGFPTDU3F)
+- **Q&A, discussions** → `#research-chat` (current)
+
 **Formatting for Slack:**
 • Use `*text*` for bold (NOT `**text**`)
 • Use lists instead of tables

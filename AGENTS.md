@@ -105,9 +105,9 @@ When a worker completes and Ralph Loop passes:
    git commit -m "[worker-name] Brief description of what was done"
    git push
    ```
-3. **Notify human** with summary of what was committed
+3. **Notify human** in `#research-updates` with summary of what was committed
 
-**No exceptions.** Every completed Ralph Loop = commit + push.
+**No exceptions.** Every completed Ralph Loop = commit + push + notify #research-updates.
 
 ## Group Chats
 

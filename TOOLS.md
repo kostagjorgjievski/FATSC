@@ -4,12 +4,12 @@ Skills define *how* tools work. This file is for *your* specifics — the stuff 
 
 ## Slack Channels
 
-| Channel | Purpose |
-|---------|---------|
-| `#research-updates` | Progress updates, status reports |
-| `#research-conversation` | Q&A, discussions |
-| `#research-planning` | Deep research (Gemini), project planning |
-| `#research-handoffs` | Sign-off requests, approvals |
+| Channel | ID | Purpose |
+|---------|-----|---------|
+| `#research-updates` | C0AGFPTDU3F | Progress updates, completions, worker summaries |
+| `#research-chat` | C0AH49E5TAM | Q&A, discussions (current channel) |
+| `#research-handoffs` | C0AGMQZDW13 | Sign-off requests, handoffs, approvals |
+| `#research-planning` | — | Deep research (Gemini), project planning |
 
 ## Remote Servers
 
