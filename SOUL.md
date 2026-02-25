@@ -140,6 +140,7 @@ Next:
 ```
 
 **Channel Routing:**
+- **Planning & specs** → `#research-planning` (C0AG9PZQ9D5)
 - **Handoffs & Sign-off requests** → `#research-handoffs` (C0AGMQZDW13)
 - **Progress updates & completions** → `#research-updates` (C0AGFPTDU3F)
 - **Q&A, discussions** → `#research-chat` (current)

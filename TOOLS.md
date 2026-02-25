@@ -6,10 +6,10 @@ Skills define *how* tools work. This file is for *your* specifics — the stuff 
 
 | Channel | ID | Purpose |
 |---------|-----|---------|
+| `#research-planning` | C0AG9PZQ9D5 | Project planning, spec creation before workers |
 | `#research-updates` | C0AGFPTDU3F | Progress updates, completions, worker summaries |
 | `#research-chat` | C0AH49E5TAM | Q&A, discussions (current channel) |
 | `#research-handoffs` | C0AGMQZDW13 | Sign-off requests, handoffs, approvals |
-| `#research-planning` | — | Deep research (Gemini), project planning |
 
 ## Remote Servers
 
