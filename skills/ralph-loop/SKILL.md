@@ -127,4 +127,6 @@ Use `block` for guardrails (database schema changes, destructive ops).
 ## References
 
 - [references/reviewers.md](references/reviewers.md) - Exact reviewer prompts
+- [references/examples.md](references/examples.md) - Complete Ralph Loop cycle examples
+- [references/skill-rules.md](references/skill-rules.md) - Hook-based auto-activation rules
 - [assets/AGENTS.md.template](assets/AGENTS.md.template) - Boilerplate for new projects

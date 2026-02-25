@@ -1,0 +1,139 @@
+name: Harness Workflow Enforcement
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+jobs:
+  # Job 1: Check PR structure
+  check-pr-structure:
+    name: Check PR Structure
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check PR has required sections
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PR_NUMBER=${{ github.event.pull_request.number }}
+          PR_BODY=$(gh pr view $PR_NUMBER --json body --jq '.body')
+
+          echo "Checking PR structure..."
+
+          # Check for Task section
+          if [[ ! "$PR_BODY" =~ "## Task" ]]; then
+            echo "❌ ERROR: PR must have '## Task' section describing what it does"
+            exit 1
+          fi
+
+          # Check for Definition of Done
+          if [[ ! "$PR_BODY" =~ "## Definition of Done" ]]; then
+            echo "❌ ERROR: PR must have '## Definition of Done' section with checklist"
+            exit 1
+          fi
+
+          echo "✅ PR structure checks passed"
+
+  # Job 2: Run tests (if they exist)
+  run-tests:
+    name: Run Tests
+    runs-on: ubuntu-latest
+    needs: check-pr-structure
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          if [ -f requirements.txt ]; then
+            pip install -r requirements.txt
+          fi
+          pip install pytest pytest-cov
+
+      - name: Run tests
+        run: |
+          if [ -d "tests" ]; then
+            pytest tests/ -v --tb=short
+          else
+            echo "No tests directory found, skipping"
+          fi
+
+  # Job 3: Lint check
+  lint-check:
+    name: Lint Check
+    runs-on: ubuntu-latest
+    needs: check-pr-structure
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install linters
+        run: |
+          pip install ruff black mypy
+
+      - name: Run Ruff
+        run: |
+          if [ -d "src" ]; then
+            ruff check src/ --output-format=github
+          else
+            echo "No src/ directory, skipping ruff"
+          fi
+
+      - name: Run Black
+        run: |
+          if [ -d "src" ]; then
+            black --check src/
+          else
+            echo "No src/ directory, skipping black"
+          fi
+
+  # Job 4: Ralph Loop Review (manual approval)
+  ralph-loop-review:
+    name: Ralph Loop Review
+    runs-on: ubuntu-latest
+    needs: [check-pr-structure, run-tests, lint-check]
+    environment: ralph-loop-approval
+    steps:
+      - name: Ralph Loop Review Gate
+        run: |
+          echo "⚡ Ralph Loop Review"
+          echo ""
+          echo "This PR requires Ralph Loop approval before merge."
+          echo ""
+          echo "Reviewers should check:"
+          echo "1. Anthropic Standards (token efficiency, examples)"
+          echo "2. OpenClaw Standards (structure, documentation)"
+          echo "3. Spec Compliance (meets Definition of Done)"
+          echo ""
+          echo "✅ Manual approval required in GitHub environment"
+
+  # Job 5: Final status
+  all-checks-pass:
+    name: All Checks Pass
+    runs-on: ubuntu-latest
+    needs: [check-pr-structure, run-tests, lint-check, ralph-loop-review]
+    if: always()
+    steps:
+      - name: Check all jobs passed
+        run: |
+          if [[ "${{ needs.check-pr-structure.result }}" != "success" || \
+                "${{ needs.run-tests.result }}" == "failure" || \
+                "${{ needs.lint-check.result }}" == "failure" || \
+                "${{ needs.ralph-loop-review.result }}" != "success" ]]; then
+            echo "❌ Some checks failed"
+            exit 1
+          fi
+          echo "✅ All checks passed!"

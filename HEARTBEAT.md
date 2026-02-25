@@ -4,7 +4,34 @@
 
 ---
 
-## 30-Minute Checks (Rotate Through)
+## 30-Minute Checks (EVERY HEARTBEAT)
+
+### 🔴 MANDATORY: Research Update to #research-updates
+
+**EVERY heartbeat MUST post a research update to `#research-updates` (C0AGFPTDU3F).**
+
+Format:
+```
+[HEARTBEAT] 2026-02-25 HH:MM
+
+Active Projects:
+• FATSC: [status] - [brief note or "idle"]
+• SafeTime-Atlas: [status] - [brief note or "idle"]
+
+GPU Jobs: [none / job-XXX running / job-XXX complete]
+
+Next Actions:
+• [what's planned next for each project]
+```
+
+**This is MANDATORY even if:**
+- Nothing is happening
+- Projects are idle
+- No progress to report
+
+**Purpose:** Keep you informed of project state without having to ask.
+
+---
 
 ### Communication Triage
 - Check Slack `#research-updates` for mentions or questions
