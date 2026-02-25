@@ -1,0 +1,17 @@
+# Paper Bundle Manifest
+# Generated: 2026-02-24 11:32:23 UTC
+# Git commit: db7d974d0d88c74526e636a877bfa7df9ca2e84b
+#
+
+## Figures
+  test_figure.png - 512 - MD5: 6364832dfcdf40e50c501c787de8d652
+
+## Tables
+  test_table.tex - 512 - MD5: 054f83ac99311fb543ef6b7eb543f107
+
+## Data Files
+  aggregated_results.csv - 512 - 1 rows - MD5: c40f7531e42da0601f1d9ea937ca5f0a
+
+## Summary
+  Total files: 5
+  Total size: 1011K
