@@ -217,6 +217,9 @@ def load_oracle_model(
     # Create model
     model = Model(config).float()
     
+    # Attach config to model for external access
+    model.configs = config
+    
     # Load checkpoint
     ckpt_file = Path(ckpt_path) / "checkpoint.pth"
     if ckpt_file.exists():

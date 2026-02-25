@@ -1,0 +1,35 @@
+{
+  "run_id": "b61e6176",
+  "timestamp": "20260225_062712",
+  "compressor_type": "ae",
+  "data_source": "local_tsl",
+  "teacher_candidates": [
+    "DLinear"
+  ],
+  "teacher_set_final": [
+    "DLinear"
+  ],
+  "teacher_filter_params": {
+    "max_mse_mult": 1.5,
+    "quality_num_samples": 500
+  },
+  "seed": 42,
+  "seq_len": 96,
+  "label_len": 48,
+  "pred_len": 96,
+  "ds": 4,
+  "latent_channels": 8,
+  "oracle_configs": [
+    {
+      "name": "DLinear",
+      "d_model": 512,
+      "d_ff": 2048,
+      "e_layers": 2,
+      "seq_len": 96,
+      "pred_len": 96,
+      "label_len": 48
+    }
+  ],
+  "commitment_cost": null,
+  "memory_optimization": "sequential_oracle_forward"
+}
